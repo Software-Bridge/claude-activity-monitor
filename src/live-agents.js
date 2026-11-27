@@ -16,6 +16,7 @@ const {
   subagentDir,
   metaPathFor,
   transcriptPathFor,
+  launchDirOf,
 } = require('./paths');
 const { leadCommand } = require('./command');
 
@@ -305,12 +306,13 @@ function readAgents(now) {
     // Only silence we can actually observe counts against an agent.
     if (known && quietFor > SILENT_FOR_MS) continue; // Hidden, but it can come back.
 
+    const root = launchDirOf(agent.cwd, agent.transcript_path);
     agents.push({
       id: agent.agent_id,
       type: agent.agent_type || 'agent',
       description: describe(agent) || 'working…',
-      cwd: agent.cwd,
-      project: projectOf(agent.cwd),
+      cwd: root,
+      project: projectOf(root),
       startedAt: agent.startedAt,
       session_id: agent.session_id || null,
     });
@@ -412,10 +414,14 @@ function readSessions(now, agentSessionIds) {
       }
     }
 
+    // Where the session was launched, not wherever its shell has wandered: this
+    // is what a click opens, so a subfolder here strands you outside the session.
+    const root = launchDirOf(s.root || s.cwd, s.transcript_path);
+
     sessions.push({
       id: s.session_id,
-      cwd: s.cwd,
-      project: projectOf(s.cwd),
+      cwd: root,
+      project: projectOf(root),
       title: s.title || null,
       state,
       waiting,

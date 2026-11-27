@@ -101,6 +101,10 @@ function updateSession(sessionId, payload, patch) {
     updatedAt: now,
     // Later events carry fresher paths; earlier values are a fine fallback.
     cwd: fwd(payload.cwd) || prev.cwd,
+    // The folder the session started in, kept apart from `cwd` because `cwd`
+    // follows every `cd` the Bash tool runs. First sighting wins and is never
+    // overwritten — that is what the editor needs to open to find the session.
+    root: prev.root || fwd(payload.cwd) || null,
     transcript_path: fwd(payload.transcript_path) || prev.transcript_path,
     title: payload.session_title || prev.title || null,
     ...patch,

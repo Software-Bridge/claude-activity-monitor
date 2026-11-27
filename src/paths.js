@@ -81,6 +81,38 @@ function subagentDir(transcriptPath) {
   return path.join(dir, session, 'subagents');
 }
 
+/**
+ * The folder a session was launched in, given any directory it has since been
+ * in. A hook's `cwd` is the shell's current directory, so it follows every `cd`
+ * the Bash tool runs; opening that would land in a subfolder, where the editor
+ * cannot find the session again.
+ *
+ * Claude Code files the transcript under a directory named for the launch
+ * folder with every non-alphanumeric character turned into '-'
+ * (/Users/me/proj → -Users-me-proj, C:\Users\me\proj → c--Users-me-proj). So
+ * walk up from `dir` to the ancestor whose name encodes to that. This only ever
+ * moves up, and anything that does not match — a scheme change, a name long
+ * enough to be truncated and hashed — leaves `dir` as it was.
+ */
+function launchDirOf(dir, transcriptPath) {
+  if (typeof dir !== 'string' || !dir) return dir || null;
+  if (typeof transcriptPath !== 'string' || !transcriptPath) return dir;
+
+  const parts = transcriptPath.split(/[\\/]/).filter(Boolean);
+  const want = parts.length >= 2 ? parts[parts.length - 2].toLowerCase() : null;
+  if (!want) return dir;
+
+  const encode = (p) => p.replace(/[^A-Za-z0-9]/g, '-').toLowerCase();
+  let candidate = dir.replace(/[\\/]+$/, '');
+  while (candidate) {
+    if (encode(candidate) === want) return candidate;
+    const cut = Math.max(candidate.lastIndexOf('/'), candidate.lastIndexOf('\\'));
+    if (cut <= 0) break;
+    candidate = candidate.slice(0, cut);
+  }
+  return dir;
+}
+
 /** Holds the agent's description — it is not in the hook payload. */
 function metaPathFor(transcriptPath, agentId) {
   const dir = subagentDir(transcriptPath);
@@ -104,4 +136,5 @@ module.exports = {
   subagentDir,
   metaPathFor,
   transcriptPathFor,
+  launchDirOf,
 };
